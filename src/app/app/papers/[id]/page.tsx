@@ -6,6 +6,7 @@ import { Again } from "@/client/add";
 import { Desk } from "@/client/desk";
 import { PileForm } from "@/client/pile";
 import { exceptions } from "@/engine/rule";
+import { askOwner, canDelete } from "@/product/finished";
 import { stateOf } from "@/product/state";
 import { langs, openPaper, resume } from "@/product/papers";
 import { Oops } from "@/server/errors";
@@ -29,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {p.status === "reading" && <p role="status">The pages are being read. This takes a few seconds, longer for a long document. You can leave this page.</p>}
       {p.status === "failed" && <div role="alert"><p>{p.error}</p><p>The file was not changed. <a href={`/api/papers/${p.id}/pdf?original`} download>Download it again</a></p></div>}
       {desk && (aside ? <details className="anyway"><summary>Work on it anyway</summary>{desk}</details> : desk)}
-      {canWrite && <p className="end"><Do path={`/api/papers/${p.id}`} method="DELETE" confirm={`Delete ${p.name} and its fixed file from here? Your website is not touched.`} then="/app">Delete this document</Do></p>}
+      {canWrite && <p className="end">{!canDelete(ws, p) ? <>This document was approved, so its files are kept as proof. {askOwner(ws)}</> : <Do path={`/api/papers/${p.id}`} method="DELETE" confirm={`Delete ${p.name} and its fixed file from here? Your website is not touched.`} then="/app">Delete this document</Do>}</p>}
     </>
   );
 }

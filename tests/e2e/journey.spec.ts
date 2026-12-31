@@ -162,7 +162,14 @@ test("invite a colleague, who can work but not delete the workspace", async ({ p
   await theirs.goto(url); await expect(theirs.getByText(/its files are kept as proof\. Only an owner can delete it\. Ask /)).toBeVisible(); await expect(theirs.getByRole("button", { name: "Delete this document" })).toHaveCount(0); await checkPage(theirs);
   await theirs.goto("/app/report"); await expect(theirs.getByText(/it stays as proof when you add newer ones\. Only an owner can delete it\. Ask /)).toBeVisible(); await expect(theirs.getByRole("button", { name: "Delete this report" })).toHaveCount(0); await checkPage(theirs);
   await page.goto("/app/report"); await expect(page.getByRole("button", { name: "Delete this report" })).toBeVisible();
-  await page.goto(url); await expect(page.getByRole("button", { name: "Delete this document" })).toBeVisible(); await other.close();
+  // A newer report is used from now on. The one that lists the approved document stays, and only an owner sees a button for it.
+  await page.getByLabel("Add a download report").setInputFiles({ name: "newer.csv", mimeType: "text/csv", buffer: Buffer.from("File name,Event count\n/files/other.pdf,5\n") }); await expect(page.getByText("newer.csv").first()).toBeVisible(); await page.getByText("1 earlier report kept", { exact: true }).click(); await expect(page.locator("details[open]").getByRole("button", { name: "Delete" })).toBeVisible(); await checkPage(page);
+  await theirs.reload(); await theirs.getByText("1 earlier report kept", { exact: true }).click(); await expect(theirs.locator("details[open]").getByText(/events\.csv, added by /)).toBeVisible(); await expect(theirs.locator("details[open]").getByRole("button")).toHaveCount(0);
+  await page.goto(url); await expect(page.getByRole("button", { name: "Delete this document" })).toBeVisible();
+  // Opened again: the approved file stays, everyone can download it, and only an owner can delete it.
+  await page.getByRole("tab", { name: "Check and approve" }).click(); await page.getByRole("button", { name: "Open it again" }).click(); const kept = page.getByRole("link", { name: /^Approved by .* on / }); await expect(kept).toBeVisible(); await checkPage(page);
+  await theirs.goto(url); expect((await bytes(theirs, () => theirs.getByRole("link", { name: /^Approved by .* on / }).click())).name).toMatch(/^aviso-agua-falls-road approved \d{4}-\d\d-\d\d\.pdf$/); await expect(theirs.locator(".versions").getByRole("button")).toHaveCount(0); await checkPage(theirs);
+  await page.locator(".versions").getByRole("button", { name: "Delete" }).click(); await page.getByRole("button", { name: /^Yes/ }).click(); await expect(kept).toHaveCount(0); await other.close();
 });
 
 test("the sample town fills every screen", async ({ page }) => {

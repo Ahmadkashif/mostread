@@ -5,7 +5,7 @@ import { sayDay } from "@/ui/words";
 export const metadata: Metadata = { title: "History" };
 
 const words: Record<string, string> = {
-  "document.added": "added a document", "document.changed": "changed the title or language", "page.changed": "changed a page", "page.undone": "undid a change", "document.read": "read a document again", "scan.read": "read a scan", "document.sorted": "decided what to do with a document", "document.approved": "approved a document", "document.reopened": "opened an approved document again", "document.deleted": "deleted a document", "document.tried": "tried a document", "report.added": "added a download report", "report.deleted": "deleted a download report", "place.changed": "changed the size or contact",
+  "document.added": "added a document", "document.changed": "changed the title or language", "page.changed": "changed a page", "page.undone": "undid a change", "document.read": "read a document again", "scan.read": "read a scan", "document.sorted": "decided what to do with a document", "document.approved": "approved a document", "document.reopened": "opened an approved document again", "document.deleted": "deleted a document", "version.deleted": "deleted an earlier approved file", "document.tried": "tried a document", "report.added": "added a download report", "report.deleted": "deleted a download report", "place.changed": "changed the size or contact",
 };
 const say = (v: string | null) => (v ? (v.length > 240 ? `${v.slice(0, 240)}...` : v) : "nothing");
 export default async function Page() {

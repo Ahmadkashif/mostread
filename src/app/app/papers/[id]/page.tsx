@@ -8,6 +8,7 @@ import { PileForm } from "@/client/pile";
 import { exceptions } from "@/engine/rule";
 import { askOwner, canDelete } from "@/product/finished";
 import { stateOf } from "@/product/state";
+import { versionsOf } from "@/product/versions";
 import { langs, openPaper, resume } from "@/product/papers";
 import { Oops } from "@/server/errors";
 import { pageWorkspace } from "@/server/page";
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Document" };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const ws = await pageWorkspace(), { id } = await params; resume(ws.data, ws.id);
   let o: ReturnType<typeof openPaper>; try { o = openPaper(ws.data, id); } catch (e) { if (e instanceof Oops && e.status === 404) notFound(); throw e; }
-  const { paper: p, pages } = o, canWrite = standing(ws.id).state !== "ended", aside = p.status !== "approved" && (p.pile === "exception" || p.pile === "down");
+  const { paper: p, pages } = o, canWrite = standing(ws.id).state !== "ended", versions = versionsOf(ws.data, id), aside = p.status !== "approved" && (p.pile === "exception" || p.pile === "down");
   const desk = (p.status === "ready" || p.status === "approved") && pages.length > 0 && <Desk canWrite={canWrite} langs={Object.entries(langs)} pages={pages} paper={{ id: p.id, name: p.name, title: p.title, lang: p.lang, status: p.status, source: p.source, hasTags: !!p.has_tags, sourceWhy: p.source_why, checks: p.checks, before: p.before, said: p.said, reasons: p.reasons, changes: p.changes, approvedBy: p.approved_by, approvedAt: p.approved_at, remark: p.remark, remarkBy: p.remark_by, remarkAt: p.remark_at, notes: p.facts.notes, link: getShare(ws, "paper", p.id) }} />;
   return (
     <>
@@ -30,6 +31,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {p.status === "reading" && <p role="status">The pages are being read. This takes a few seconds, longer for a long document. You can leave this page.</p>}
       {p.status === "failed" && <div role="alert"><p>{p.error}</p><p>The file was not changed. <a href={`/api/papers/${p.id}/pdf?original`} download>Download it again</a></p></div>}
       {desk && (aside ? <details className="anyway"><summary>Work on it anyway</summary>{desk}</details> : desk)}
+      {versions.length > 0 && <section className="versions" aria-labelledby="earlier"><h2 id="earlier">Earlier approved files</h2><p>Each one is kept as it was approved, so you can show which file you had on a certain day. They count in your storage.{ws.role !== "owner" && ` ${askOwner(ws, "delete them")}`}</p><ul>{versions.map((v) => <li key={v.id}><a href={`/api/versions/${v.id}`} download>Approved by {v.approved_by} on {sayDay(v.approved_at)}</a> {canWrite && ws.role === "owner" && <Do path={`/api/versions/${v.id}`} method="DELETE" confirm={`Delete the file approved on ${sayDay(v.approved_at)}? You can't get it back.`}>Delete</Do>}</li>)}</ul></section>}
       {canWrite && <p className="end">{!canDelete(ws, p) ? <>This document was approved, so its files are kept as proof. {askOwner(ws)}</> : <Do path={`/api/papers/${p.id}`} method="DELETE" confirm={`Delete ${p.name} and its fixed file from here? Your website is not touched.`} then="/app">Delete this document</Do>}</p>}
     </>
   );

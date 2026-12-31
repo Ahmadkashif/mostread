@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Do } from "@/client/account-forms";
 import { AddPapers, AddReport } from "@/client/add";
 import { askOwner, canDelete } from "@/product/finished";
-import { finishedBy, keptReports } from "@/product/reports";
+import { approvedNames, finishedBy, keptReports } from "@/product/reports";
 import { listPapers } from "@/product/papers";
 import { pageWorkspace } from "@/server/page";
 import { standing } from "@/server/plans";
@@ -10,7 +10,7 @@ import { num, plural, sayDay } from "@/ui/words";
 export const metadata: Metadata = { title: "Download report" };
 
 export default async function Page() {
-  const ws = await pageWorkspace(), l = listPapers(ws.data), canWrite = standing(ws.id).state !== "ended", r = l.report, found = l.papers.filter((p) => p.count).length, proof = r ? finishedBy(ws, r) : null, earlier = keptReports(ws), mayDelete = canDelete(ws, { finished_at: "yes" });
+  const ws = await pageWorkspace(), l = listPapers(ws.data), canWrite = standing(ws.id).state !== "ended", r = l.report, found = l.papers.filter((p) => p.count).length, names = approvedNames(ws.id), proof = r ? finishedBy(names, r) : null, earlier = keptReports(ws, names), mayDelete = canDelete(ws, { finished_at: "yes" });
   return (
     <>
       <h1>Download report</h1>

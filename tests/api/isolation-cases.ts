@@ -22,6 +22,7 @@ export const cases: Record<string, { make: (p: Person) => Promise<string>; chang
   "/api/papers/[id]/build": { make: at("/build") },
   "/api/papers/[id]/approve": { make: at("/approve"), change: { order: true, pictures: true, reasons: {} } },
   "/api/papers/[id]/pdf": { make: at("/pdf?original") },
+  "/api/versions/[id]": { make: async (p) => { const url = await at("/approve")(p); await p.ok("POST", url, { order: true, pictures: true, reasons: {} }); await p.ok("DELETE", url); const { db } = await import("@/server/db"); return `/api/versions/${(db().prepare("select id from version where workspace_id = ? order by rowid desc").get(p.ws) as { id: string }).id}`; } },
   "/api/report/[id]": { make: async (p) => { await p.ok("POST", "/api/report", upload("SECRET-A.csv", report)); const { db } = await import("@/server/db"); return `/api/report/${(db().prepare("select id from report where workspace_id = ? order by rowid desc").get(p.ws) as { id: string }).id}`; } },
 };
 

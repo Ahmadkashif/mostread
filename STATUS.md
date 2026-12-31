@@ -25,7 +25,7 @@ Mostread, first version. Checked December 31, 2026. Port 5223.
 
 From a clean copy on December 31, 2026:
 
-- Unit and API tests: 150 of 150 passed on January 1, 2027. Type check clean. `npm audit`: 0 vulnerabilities.
+- Unit and API tests: 154 of 154 passed on January 1, 2027. Type check clean. `npm audit`: 0 vulnerabilities.
 - Browser tests, laptop and 360 px phone: 24 of 24 passed on January 1, 2027. The page width is compared with the size asked for.
 - `docker compose up --build`: builds, starts and answers `/api/health`.
 - Lighthouse: home page performance 91 and 93, accessibility 100, 253 KB in all. Pricing 98 and 100, method 92 and 100.

@@ -14,11 +14,12 @@ import { assertRoom } from "../server/plans.ts";
 import { type Scoped, scoped } from "../server/scoped.ts";
 import type { Workspace } from "../server/workspace.ts";
 import { addWords, buildPdf, readPdf } from "./engine.ts";
+import { assertCanDelete } from "./finished.ts";
 
 export type Paper = {
   id: string; workspace_id: string; name: string; status: "reading" | "ready" | "approved" | "failed"; error: string | null; original_id: string; work_id: string; title: string; lang: string; pages: number;
   source: "read" | "tags"; source_why: string; has_tags: number; facts: string; before: string; made: string | null; pile: "fix" | "exception" | "down" | null; pile_by: string | null; pile_at: string | null; exception: Exception | null; exception_note: string;
-  draft_id: string | null; draft_checks: string; draft_said: string; approved_id: string | null; approved_by: string | null; approved_at: string | null; approved_checks: string; reasons: string; remark: string; remark_by: string; remark_at: string | null; created_at: string; updated_at: string;
+  draft_id: string | null; draft_checks: string; draft_said: string; approved_id: string | null; finished_at: string | null; approved_by: string | null; approved_at: string | null; approved_checks: string; reasons: string; remark: string; remark_by: string; remark_at: string | null; created_at: string; updated_at: string;
 };
 export type Sheet = { id: string; paper_id: string; page: number; width: number; height: number; scan: number; blocks: string; drawn: string; seen_by: string | null };
 export type ReportRow = { id: string; name: string; kind: string; counted: string; rows: string; total: number; note: string; by_name: string; created_at: string };
@@ -149,7 +150,7 @@ export async function approve(ws: Workspace, paperId: string, g: z.infer<typeof 
   d.update("paper", p.id, { status: "approved", pile: "fix", pile_by: p.pile_by ?? ws.userName, pile_at: p.pile_at ?? at, exception: null, approved_id: p.draft_id, approved_by: ws.userName, approved_at: at, approved_checks: checks, reasons: kept }); if (old && old !== p.draft_id) try { deleteFile(ws.id, old); } catch { /* Already gone. */ } ws.record("document.approved", p.name, null, `${checks.filter((c) => c.state === "pass").length} checks passed${Object.keys(kept).length ? `, ${Object.keys(kept).length} explained` : ""}`);
 }
 export function reopen(ws: Workspace, paperId: string) { const p = ws.data.get<Paper>("paper", paperId, it); if (p.status !== "approved") throw new Oops(409, "This document is not approved."); ws.data.update("paper", p.id, { status: "ready", ...stale }); ws.record("document.reopened", p.name); }
-export function removePaper(ws: Workspace, paperId: string) { const p = ws.data.get<Paper>("paper", paperId, it); for (const f of new Set([p.original_id, p.work_id, p.draft_id, p.approved_id])) if (f) try { deleteFile(ws.id, f); } catch { /* Already gone. */ } db().prepare("delete from share where kind = 'paper' and record_id = ? and workspace_id = ?").run(p.id, ws.id); ws.data.remove("paper", p.id); ws.record("document.deleted", p.name); }
+export function removePaper(ws: Workspace, paperId: string) { const p = ws.data.get<Paper>("paper", paperId, it); assertCanDelete(ws, p, "This document was approved, so its files are kept as proof."); for (const f of new Set([p.original_id, p.work_id, p.draft_id, p.approved_id])) if (f) try { deleteFile(ws.id, f); } catch { /* Already gone. */ } db().prepare("delete from share where kind = 'paper' and record_id = ? and workspace_id = ?").run(p.id, ws.id); ws.data.remove("paper", p.id); ws.record("document.deleted", p.name); }
 /** The file a person gets: the approved one, else the draft that was checked. Asking for it never changes anything. */
 export function fixedPdf(workspaceId: string, p: Paper) { const id = p.status === "approved" ? p.approved_id : p.draft_id; if (!id) throw new Oops(409, "Run the checks first. That makes the file."); const base = p.name.replace(/\.pdf$/i, ""); return { bytes: new Uint8Array(readFile(workspaceId, id).data), name: p.status === "approved" ? `${base}.pdf` : `${base} draft.pdf` }; }
 export const originalPdf = (workspaceId: string, p: Paper) => new Uint8Array(readFile(workspaceId, p.original_id).data);

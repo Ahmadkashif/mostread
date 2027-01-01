@@ -9,6 +9,8 @@ import { env } from "@/server/env";
 import { pageWorkspace } from "@/server/page";
 import { standing, usage } from "@/server/plans";
 import { workspacesOf } from "@/server/workspace";
+import { dayOf } from "@/server/zone";
+import { Zone } from "./zone";
 import { sayDay } from "@/ui/words";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -32,6 +34,7 @@ export default async function Page() {
         <h1>Settings</h1>
         <p>{ws.name} is made up. In your own workspace you invite colleagues here, choose a plan, download everything or delete it.</p>
         {about}
+        <Zone ws={ws} />
         <section aria-labelledby="use"><h2 id="use">Plan</h2><ul>{usage(ws.id).filter((u) => u.name !== "members").map((u) => <li key={u.name}>{uses[u.name] ?? u.name}: {Math.ceil(u.used)} of {u.max}</li>)}</ul></section>
         <p><a className="button" href="/sign-up">Create account</a></p>
       </>
@@ -43,6 +46,8 @@ export default async function Page() {
       {owner && <RenameForm id={ws.id} name={ws.name} />}
       {about}
       {others.length > 0 && <section aria-labelledby="sw"><h2 id="sw">Your other workspaces</h2><ul>{others.map((w) => <li key={w.id}>{w.name} <Do path="/api/auth/organization/set-active" body={{ organizationId: w.id }} then="/app">Open</Do></li>)}</ul></section>}
+
+      <Zone ws={ws} />
 
       <section aria-labelledby="people">
         <h2 id="people">People</h2>
@@ -63,7 +68,7 @@ export default async function Page() {
 
       <section aria-labelledby="plan">
         <h2 id="plan">Plan</h2>
-        <p>{s.plan.name}{s.state === "trial" && s.billing && ` until ${s.trialEndsAt.slice(0, 10)}`}{s.state === "ended" && ", ended"}</p>
+        <p>{s.plan.name}{s.state === "trial" && s.billing && ` until ${dayOf(ws, s.trialEndsAt)}`}{s.state === "ended" && ", ended"}</p>
         <ul>{usage(ws.id).map((u) => <li key={u.name}>{uses[u.name] ?? u.name}: {Math.ceil(u.used)} of {u.max}</li>)}</ul>
         {!s.billing && <p>Your free trial has no end date for now. We will write to you before that changes.</p>}
         {owner && s.billing && (s.state === "paid"

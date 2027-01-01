@@ -1,5 +1,6 @@
 import type { Kind } from "@/engine/layout";
-export const sayDay = (d: string) => new Date(d.length > 10 ? d : `${d}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+/** Takes a day, such as "2027-01-14". For a moment, ask `dayOf` which day it was first. */
+export const sayDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 export const num = (n: number) => n.toLocaleString("en-US");
 export const pct = (n: number) => `${n > 0 && n < 0.01 ? "under 1" : Math.round(n * 100)}%`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;

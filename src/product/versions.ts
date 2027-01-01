@@ -3,6 +3,7 @@ import { Oops } from "../server/errors.ts";
 import { deleteFile, readFile } from "../server/files.ts";
 import type { Scoped } from "../server/scoped.ts";
 import type { Workspace } from "../server/workspace.ts";
+import { dayOf } from "../server/zone.ts";
 import { askOwner } from "./finished.ts";
 import type { Paper } from "./papers.ts";
 
@@ -22,12 +23,12 @@ export function keepVersion(d: Scoped, p: Paper) { if (p.approved_id) d.insert("
 
 export function versionPdf(ws: Workspace, id: string) {
   const v = ws.data.get<Version>("version", id, it), p = ws.data.get<Paper>("paper", v.paper_id);
-  return { bytes: new Uint8Array(readFile(ws.id, v.file_id).data), name: `${p.name.replace(/\.pdf$/i, "")} approved ${v.approved_at.slice(0, 10)}.pdf` };
+  return { bytes: new Uint8Array(readFile(ws.id, v.file_id).data), name: `${p.name.replace(/\.pdf$/i, "")} approved ${dayOf(ws, v.approved_at)}.pdf` };
 }
 export function removeVersion(ws: Workspace, id: string) {
   const v = ws.data.get<Version>("version", id, it), p = ws.data.get<Paper>("paper", v.paper_id);
   if (ws.role !== "owner") throw new Oops(403, `This file was approved, so it is kept as proof. ${askOwner(ws)}`, "owner_only");
   ws.data.remove("version", id);
   deleteFile(ws.id, v.file_id);
-  ws.record("version.deleted", p.name, `Approved by ${v.approved_by} on ${v.approved_at.slice(0, 10)}`);
+  ws.record("version.deleted", p.name, `Approved by ${v.approved_by} on ${dayOf(ws, v.approved_at)}`);
 }

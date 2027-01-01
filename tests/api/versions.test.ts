@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { db } from "@/server/db";
+import { proofOf, versionsOf } from "@/product/versions";
+import { scoped } from "@/server/scoped";
 import { join, type Person, signUp } from "./helpers";
 import { addPaper } from "./isolation-cases";
 
@@ -47,4 +49,23 @@ test("deleting the document takes its earlier approved files along", async () =>
   await o.ok("DELETE", url);
   expect(versions(o)).toEqual([]);
   expect(stored(o).n).toBe(0);
+});
+
+test("the check results and the written reasons stay with the file they were given for", async () => {
+  const o = await signUp(), id = await addPaper(o, "notice.pdf"), url = `/api/papers/${id}`, because = "The clerk asked for the file name";
+  await o.ok("PATCH", url, { title: "notice.pdf" });
+  const failed = (await o.ok("POST", `${url}/build`)).checks.filter((c: { state: string }) => c.state === "fail");
+  expect(failed.map((c: { id: string }) => c.id)).toEqual(["title"]);
+  await o.ok("POST", `${url}/approve`, { ...yes, reasons: { title: because } });
+  await o.ok("DELETE", `${url}/approve`);
+  await o.ok("PATCH", url, { title: "Notice" });
+  await o.ok("POST", `${url}/approve`, yes);
+  const proof = () => versionsOf(scoped(o.ws), id).map(proofOf);
+  expect(proof()).toEqual([{ passed: expect.any(Number), failed: [{ name: "The file has a title and shows it", found: failed[0].found, reason: because }] }]);
+  // The second approval had nothing to explain, and doesn't change the first.
+  await o.ok("DELETE", `${url}/approve`);
+  expect(proof().map((p) => p!.failed.map((f) => f.reason))).toEqual([[], [because]]);
+  // A file from before we kept them says so, and nothing is guessed.
+  db().prepare("update version set checks = null, reasons = null where workspace_id = ?").run(o.ws);
+  expect(proof()).toEqual([null, null]);
 });

@@ -167,7 +167,7 @@ test("invite a colleague, who can work but not delete the workspace", async ({ p
   await theirs.reload(); await theirs.getByText("1 earlier report kept", { exact: true }).click(); await expect(theirs.locator("details[open]").getByText(/events\.csv, added by /)).toBeVisible(); await expect(theirs.locator("details[open]").getByRole("button")).toHaveCount(0);
   await page.goto(url); await expect(page.getByRole("button", { name: "Delete this document" })).toBeVisible();
   // Opened again: the approved file stays, everyone can download it, and only an owner can delete it.
-  await page.getByRole("tab", { name: "Check and approve" }).click(); await page.getByRole("button", { name: "Open it again" }).click(); const kept = page.getByRole("link", { name: /^Approved by .* on / }); await expect(kept).toBeVisible(); await checkPage(page);
+  await page.getByRole("tab", { name: "Check and approve" }).click(); await page.getByRole("button", { name: "Open it again" }).click(); const kept = page.getByRole("link", { name: /^Approved by .* on / }); await expect(kept).toBeVisible(); await expect(page.locator(".versions")).toContainText(/\d+ checks? passed, /); await checkPage(page);
   await theirs.goto(url); expect((await bytes(theirs, () => theirs.getByRole("link", { name: /^Approved by .* on / }).click())).name).toMatch(/^aviso-agua-falls-road approved \d{4}-\d\d-\d\d\.pdf$/); await expect(theirs.locator(".versions").getByRole("button")).toHaveCount(0); await checkPage(theirs);
   await page.locator(".versions").getByRole("button", { name: "Delete" }).click(); await page.getByRole("button", { name: /^Yes/ }).click(); await expect(kept).toHaveCount(0); await other.close();
 });

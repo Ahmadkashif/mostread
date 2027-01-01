@@ -6,7 +6,7 @@ import { Do, ShareLink } from "./account-forms";
 import type { DeskPaper } from "./desk";
 import { send } from "./send";
 
-export type Share = { url: string; expiresAt: string; openedAt: string | null } | null;
+export type Share = { url: string; until: string; opened: string | null } | null;
 const never = ["pictures", "fields"], words = { pass: "Passed", fail: "Needs work", person: "You decide", none: "Not in this file" };
 const Sign = ({ s }: { s: Result["state"] }) => <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d={{ pass: "M3 9.5L7.5 14L15 4.5", fail: "M4 4L14 14M14 4L4 14", person: "M9 9A3 3 0 1 0 8.99 9M3 16Q3 11.5 9 11.5T15 16", none: "M4 9H14" }[s]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const day = (d: string) => new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });

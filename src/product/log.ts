@@ -9,7 +9,7 @@ import type { Workspace } from "../server/workspace.ts";
 import type { Paper } from "./papers.ts";
 import { type Entry, type Log, logOf, pileWords, stateOf } from "./state.ts";
 
-const day = (d: string | null) => (d ? d.slice(0, 10) : ""), pct = (n: number) => `${Math.round(n * 100)}%`;
+const day = (d: string | null) => d ?? "", pct = (n: number) => `${Math.round(n * 100)}%`;
 const decided = (p: Entry) => (p.pile === "exception" && p.exception ? `${exceptions[p.exception].name}, 28 CFR ${exceptions[p.exception].section}` : p.pile ? pileWords[p.pile] : "Not decided");
 const nameOf = (id: string) => rules.find((r) => r.id === id)?.name ?? id;
 export const stateWords = { pass: "Passed", fail: "Did not pass", person: "Checked by a person", none: "Not needed" } as const;
@@ -39,7 +39,7 @@ export function logSheet(l: Log): Uint8Array<ArrayBuffer> {
 
 const font = (w: number) => readFileSync(join(/* turbopackIgnore: true */ process.cwd(), "node_modules/@fontsource/overpass/files", `overpass-latin-${w}-normal.woff`));
 const clean = (s: string) => s.normalize("NFC").replace(/[\s\u2028\u2029]+/g, " ").replace(/[^\u0020-\u007e\u00a0-\u00ff\u0131\u0152\u0153\u02c6\u02da\u02dc\u2013\u2014\u2018-\u201e\u2020-\u2022\u2026\u20ac\u2122]/gu, "?"), INK = "#17224d", SOFT = "#475170";
-const sayDay = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+const sayDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 /** The log as a tagged PDF, for the board or a complaint file. */
 export async function logPdf(l: Log): Promise<Uint8Array<ArrayBuffer>> {
   const d = new PDFDocument({ size: "LETTER", margins: { top: 60, bottom: 60, left: 60, right: 60 }, pdfVersion: "1.7", tagged: true, lang: "en-US", displayTitle: true, bufferPages: true, info: { Title: `PDF access log, ${clean(l.body)}`, Author: clean(l.body), Creator: "Mostread" } }), parts: Buffer[] = [], end = new Promise<void>((r) => d.on("end", r)); d.on("data", (b: Buffer) => parts.push(b));

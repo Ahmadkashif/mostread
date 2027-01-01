@@ -99,7 +99,10 @@ test("a town ranks its files, fixes one, has it tried, approves it and hands ove
   await page.goto("/forgot"); await page.getByLabel("Email").fill(email); await page.getByRole("button", { name: "Send me a link" }).click(); await expect(page.getByText("a link is on its way")).toBeVisible();
   await page.goto(linkIn(lastMail(email))); await page.getByLabel("New password").fill("a brand new password"); await page.getByRole("button", { name: "Save new password" }).click(); await page.waitForURL("**/sign-in?reset=1");
   await signIn(page, email, "a brand new password"); await expect(page.locator(".ranked li")).toHaveCount(3);
-  await page.goto("/app/settings"); expect((await bytes(page, () => page.getByRole("link", { name: "Download everything" }).click())).name).toMatch(/\.zip$/);
+  // The zone came from the browser when the workspace was made.
+  await page.goto("/app/settings"); const zone = page.getByRole("combobox", { name: "Time zone" }); await expect(zone).toHaveValue(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
+  await zone.selectOption("America/Los_Angeles"); await page.getByRole("button", { name: "Save time zone" }).click(); await expect(page.getByText("Saved.")).toBeVisible(); await page.reload(); await expect(zone).toHaveValue("America/Los_Angeles");
+  expect((await bytes(page, () => page.getByRole("link", { name: "Download everything" }).click())).name).toMatch(/\.zip$/);
   await page.getByRole("button", { name: "Delete workspace" }).click(); await page.getByRole("button", { name: "Yes, delete workspace" }).click(); await page.waitForURL("**/welcome");
   expect(errors.filter((e) => !e.includes("400 (Bad Request)"))).toEqual([]);
 });
@@ -155,7 +158,7 @@ test("invite a colleague, who can work but not delete the workspace", async ({ p
   await page.getByLabel("Size").selectOption("large"); await page.getByLabel("Who should people write to").fill("access@example.com"); await page.getByRole("button", { name: "Save", exact: true }).last().click(); await expect(page.getByText("Saved.")).toBeVisible();
   await page.getByLabel("Email of the person to invite").fill(guest); await page.getByRole("button", { name: "Invite", exact: true }).click(); await expect(page.getByText(guest)).toBeVisible();
   const other = await browser.newContext({ viewport: page.viewportSize() }), theirs = await other.newPage(); await theirs.goto(linkIn(lastMail(guest))); await expect(theirs.getByRole("heading", { name: "Join Alder Mills" })).toBeVisible(); await checkPage(theirs);
-  await theirs.getByLabel("Your name").fill("Guest"); await theirs.getByLabel("Password").fill(password); await theirs.getByRole("button", { name: "Create account and join" }).click(); await expect(theirs.locator(".ranked li")).toHaveCount(1); await theirs.goto("/app/settings"); await expect(theirs.getByRole("button", { name: "Delete workspace" })).toHaveCount(0);
+  await theirs.getByLabel("Your name").fill("Guest"); await theirs.getByLabel("Password").fill(password); await theirs.getByRole("button", { name: "Create account and join" }).click(); await expect(theirs.locator(".ranked li")).toHaveCount(1); await theirs.goto("/app/settings"); await expect(theirs.getByRole("button", { name: "Delete workspace" })).toHaveCount(0); await expect(theirs.getByText("An owner can change it.")).toBeVisible();
   // After an approval only an owner can delete the document, or a report that lists it. The colleague reads whom to ask.
   await page.goto("/app"); await page.getByLabel("Add a download report").setInputFiles({ name: "events.csv", mimeType: "text/csv", buffer: Buffer.from("File name,Event count\n/files/aviso-agua-falls-road.pdf,60\n") }); await expect(page.locator(".ranked li").first()).toContainText("60 downloads");
   await openPaper(page, "aviso-agua-falls-road.pdf"); const url = page.url().split("#")[0]; expect(await page.evaluate(async (u) => (await fetch(`/api/papers/${u.split("/").pop()}/approve`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ order: true, pictures: true, reasons: {} }) })).status, url)).toBe(200);

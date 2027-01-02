@@ -17,7 +17,7 @@ Mostread, first version. Checked December 31, 2026. Port 5223.
 | 9 | Checks run on the finished file, and an independent checker agrees | Met | veraPDF on 25 files: no fault with headings, lists, tables or order. The faults it found are in `eval/RESULTS.md` |
 | 10 | Nothing is approved with a gap, the approver is named, and an approved file never changes | Met | API test tries every way to change an approved file |
 | 11 | Files we can't handle are refused with the reason | Met | Unit, API and browser tests: password, broken, too large, not a PDF, empty |
-| 12 | Measured on federal PDFs, half of them unseen, against the simple way | **Met in part** | Tables 78% against 46%, lists 78% against 56%. **Headings (57% against 56%) and reading order (92% against 92%) did not beat it** |
+| 12 | Measured on federal PDFs, half of them unseen, against the simple way | **Met in part** | Tables 76% against 46%, lists 78% against 56%. **Headings (58% against 56%) and reading order (92% against 92%) did not beat it** |
 | 13 | One body never sees another's documents. The sample is marked | Met | `tests/api/isolation.test.ts` tries every address |
 | 14 | The journey at 360 px and on a laptop, no serious axe findings | Met | Browser tests, axe on every page. **Not tried by a person who uses a screen reader** |
 
@@ -25,8 +25,8 @@ Mostread, first version. Checked December 31, 2026. Port 5223.
 
 From a clean copy on December 31, 2026:
 
-- Unit and API tests: 163 of 163 passed on January 1, 2027. Type check clean. `npm audit`: 0 vulnerabilities.
-- Browser tests, laptop and 360 px phone: 24 of 24 passed on January 1, 2027. The page width is compared with the size asked for.
+- Unit and API tests: 201 of 201 passed on January 2, 2027, in the working folder. Type check clean. `npm audit`: 0 vulnerabilities.
+- Browser tests, laptop and 360 px phone: 26 of 26 passed on January 2, 2027. The page width is compared with the size asked for.
 - `docker compose up --build`: builds, starts and answers `/api/health`.
 - Lighthouse: home page performance 91 and 93, accessibility 100, 253 KB in all. Pricing 98 and 100, method 92 and 100.
 - Comparison with agencies' own tags: `eval/RESULTS.md`.
@@ -35,6 +35,7 @@ From a clean copy on December 31, 2026:
 ## Not done, and limits
 
 - **Headings and order.** The draft is no better than a simple rule there. A person has to listen to every document before approving it, and the product asks for that.
+- **Columns and tables.** Short words side by side, with no heading row and no numbers, could be either. They get no heading cells, so the check stops there and a person decides. One of the 14 federal files put aside, a tax form, lost a table it had before.
 - **No reader test.** Machine checks can't say if a document makes sense. People who use screen readers should try finished files before launch. The product has a link for that.
 - **Fonts.** A font that the source file left out stays left out, and letters without a meaning in the source are reported, not repaired.
 - **Scans.** Printed English only.

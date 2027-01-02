@@ -1,4 +1,4 @@
-import { type Block, BULLET, type Cell, findDots, four, type Kind, type Line, linesOf, type ListItem, NUMBER, union, words } from "./layout.ts";
+import { type Block, BULLET, type Cell, DOUBT, findDots, four, type Kind, type Line, linesOf, type ListItem, NUMBER, union, words } from "./layout.ts";
 import type { PageRead } from "./page.ts";
 
 /** What a person can change on a page. */
@@ -47,6 +47,8 @@ export function edit(blocks: Block[], p: PageRead, e: Edit): Block[] {
   if (e.do === "kind") {
     if (b.items.some((k) => k < 0) && !["Field", "Table", "P"].includes(e.kind)) throw new CantEdit("A form field stays a form field."); if (e.kind === "Field" && !b.items.some((k) => k < 0)) throw new CantEdit("There is no form field here.");
     if ((e.kind === "List" || e.kind === "Table") && !linesIn(b, p).length) throw new CantEdit("There are no words here to make a list or a table from.");
+    // What looked like a table and turned out to be columns of text is read one column after the other.
+    if (b.rows && b.why === DOUBT && (e.kind === "P" || e.kind === "List")) { const wide = Math.max(...b.rows.map((r) => r.length)), from = +fresh().split("-")[1]; return put(...Array.from({ length: wide }, (_, k) => b.rows!.flatMap((r) => r[k]?.items ?? [])).filter((x) => x.length).map((items, k) => sized({ ...shaped({ ...b, items, id: k ? `${p.index + 1}-${from + k - 1}` : b.id }, e.kind, p), why: "changed by a person" }, p))); }
     return put(b.kind === e.kind ? b : { ...shaped(b, e.kind, p), why: "changed by a person" });
   }
   if (e.do === "alt") return put({ ...b, alt: e.alt.trim() });

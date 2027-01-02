@@ -47,13 +47,13 @@ No outside service and no AI model is called. Scans are read by Tesseract inside
 
 ## How well it works
 
-Compared with the tags that federal agencies wrote in their own PDFs. 14 documents were put aside and scored once.
+Compared with the tags that federal agencies wrote in their own PDFs. 14 documents were put aside. They were scored on December 31, 2026, and again on January 2, 2027, after one change to how columns are told from tables. Tables were 78% before it and headings 57%.
 
 | On the 14 documents put aside | Mostread | The simple way |
 |---|---:|---:|
-| Tables | **78%** | 46% |
+| Tables | **76%** | 46% |
 | Lists | **78%** | 56% |
-| Headings | 57% | 56% |
+| Headings | 58% | 56% |
 | Reading order | 92% | 92% |
 
 **Headings and reading order are no better than the simple way** (bigger text is a heading, read from top to bottom). So a person has to check them, and the product makes that the main work.

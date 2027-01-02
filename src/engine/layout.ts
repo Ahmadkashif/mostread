@@ -134,8 +134,32 @@ function cutAt(l: Line, xs: number[]): Line[] {
 /** Two columns of an index or a list of names: many rows, words on both sides, and lines that hang under each other. */
 const flowing = (rows: Line[][]) => { const two = rows.filter((r) => r.length === 2), num = (l: Line) => /^[\s$()%.,\d/-]+$/.test(l.text), hang = (k: number) => new Set(two.map((r) => Math.round((k ? r.at(-1)! : r[0]).x0 / 3))).size > 1; return two.length > 6 && two.filter((r) => num(r[0]) || num(r.at(-1)!)).length < 0.2 * two.length && hang(0) && hang(1); };
 
-/** Tables that are only lined up, with no lines drawn. */
-function aligned(lines: Line[], width: number): Chunk[] {
+/** Said of a table that may as well be columns of text. It gets no heading cells, so the check stops at it and a person decides. */
+export const DOUBT = "lined up, but it could also be columns of text. If it is a table, set its headings. If it is text, change it to text, and each column becomes a part";
+const SMALL = /(^|\s)(a|an|the|and|or|of|at|to|in|on|for|from|by|with|your|our|their|is|are|until|than|that)$/i, ENDS = /[.!?:;]["')”’]?$/, UNITS = /\b(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun|january|february|march|april|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|am|pm|noon|midnight|to|and|from|each|per|hours?|days?|years?|acres|miles|feet|ft|lbs?|n\/?a)\b|[ap]\.m\./gi;
+/** A number, price, date, time or telephone number, and no more words than those need. */
+const value = (t: string) => /\d/.test(t) && t.replace(UNITS, "").replace(/[^\p{L}]/gu, "").length < 3;
+/** Words side by side at the same height are a table or columns of text. In text, a sentence goes on in the line below, on every side. */
+function kindOfSide(block: Line[][], cols: number, at: (l: Line) => number, edges: number): { is: "table" | "text" | "either"; last: number } {
+  const grid = block.map((r) => { const row: (Line | null)[] = Array(cols).fill(null); for (const l of r) row[at(l)] ??= l; return row; }), full = (r: (Line | null)[]): r is Line[] => r.every((l) => l !== null), rest = grid.slice(1).flat().filter((l) => l !== null), first = grid[0];
+  const bold = full(first) && first.every((l) => l.bold) && rest.filter((l) => l.bold).length < 0.3 * rest.length, big = full(first) && first.every((l) => l.size > 1.14 * median(rest.map((x) => x.size))), body = bold || big ? grid.slice(1) : grid; let last = 0;
+  const sides = Array.from({ length: cols }, (_, k) => {
+    const cells = body.flatMap((r, y) => (r[k] ? [{ l: r[k]!, y }] : [])), caps = cells.some((c) => /^[^\p{L}\d]*\p{Lu}/u.test(c.l.text)), starts = new Set<number>(); let on = 0;
+    cells.forEach(({ l, y }, i) => { const up = cells[i - 1]?.l, goes = up && l.base - up.base < 2 * l.size && !ENDS.test(up.text) && ((caps && /^\p{Ll}/u.test(l.text)) || SMALL.test(up.text) || /,$/.test(up.text)); if (goes) { on++; last = Math.max(last, y + grid.length - body.length); } else starts.add(y); });
+    return { n: cells.length, on, starts, values: cells.filter((c) => value(c.l.text)).length, ends: cells.some((c) => ENDS.test(c.l.text)) };
+  });
+  const prose = sides.every((s) => s.on >= 2 && s.on >= 0.3 * (s.n - 1)) && sides.some((s) => s.ends), values = sides.some((s) => s.n > 0 && s.values >= 0.5 * s.n), digits = body.flat().filter((l) => l && /\d/.test(l.text)).length;
+  if (edges > 1) return { is: "table", last };
+  if (prose) { const [a, ...b] = sides, level = a.starts.size > 2 && b.every((s) => s.starts.size === a.starts.size && [...s.starts].every((y) => a.starts.has(y))); return { is: level && (bold || big || !sides.every((s) => s.ends)) ? "either" : "text", last }; }
+  if (values || digits > 0.25 * body.flat().filter((l) => l).length) return { is: "table", last };
+  // An answer that runs on beside an empty place belongs to the label above that place.
+  const beside = body.filter((r, y) => y > 0 && y < body.length - 1 && r[0] === null && r.slice(1).some((l, k) => l && !sides[k + 1].starts.has(y))).length;
+  if (big) return { is: "text", last: grid.length - 1 };
+  return { is: bold || edges || beside > 1 || body.every((r) => !r[0] || r[0].bold || /:$/.test(r[0].text)) ? "table" : "either", last };
+}
+/** Tables that are only lined up, with no box drawn round each cell. */
+function aligned(lines: Line[], width: number, page: PageRead): Chunk[] {
+  const level = page.pieces.flatMap((p) => (p.kind === "path" ? p.rules.filter((r) => r.x1 - r.x0 > 40 && r.y1 - r.y0 < 0.5 * page.height) : []));
   const sorted = [...lines].sort((a, b) => a.base - b.base || a.x0 - b.x0), rows: Line[][] = [];
   for (const l of sorted) { const r = rows.at(-1); if (r && Math.abs(r[0].base - l.base) < 0.35 * Math.min(l.size, r[0].size)) r.push(l); else rows.push([l]); }
   for (const r of rows) r.sort((a, b) => a.x0 - b.x0);
@@ -155,6 +179,9 @@ function aligned(lines: Line[], width: number): Chunk[] {
     // Two columns of running text are not a table, nor are bullets with their text.
     if (many < 3 || cols.length < 1 || labels > 0.5 * many || (cols.length === 1 && (short < 0.6 || many < 4) && digits < 0.3) || (cols.length > 1 && short < 0.55) || (cols.length === 1 && flowing(block))) { i++; continue; }
     const cuts = cols.map(([a, b]) => mid(a, b)), at = (l: Line) => cuts.filter((c) => c < mid(l.x0, l.x1)).length;
+    // Lines drawn from one side to the other, or the edges of shaded rows, hold the sides together.
+    const box = union(cells), edges = new Set(level.filter((r) => r.x0 < cols[0][0] && r.x1 > cols[0][1]).flatMap((r) => [r.y0, r.y1]).filter((y) => y > box.y0 + 2 && y < box.y1 - 2).map((y) => Math.round(y / 4))).size, side = kindOfSide(block, cuts.length + 1, at, edges);
+    if (side.is === "text") { i += side.last + 1; continue; }
     const made: { cells: { lines: Line[]; across: number; down: number }[] }[] = [];
     for (const r of block) {
       const alone = r.length === 1 && made.length > 0 && at(r[0]) > 0 && made.at(-1)!.cells[at(r[0])].lines.length > 0 && r[0].base - Math.max(...made.at(-1)!.cells.flatMap((c) => c.lines.map((l) => l.base))) < 1.35 * r[0].size;
@@ -162,7 +189,7 @@ function aligned(lines: Line[], width: number): Chunk[] {
       for (const l of r) made.at(-1)!.cells[at(l)].lines.push(l);
     }
     if (made.length < 3) { i++; continue; }
-    out.push(tableBlock(made, "lined up in columns", union(block.flat()))); i = best;
+    out.push(side.is === "either" ? tableBlock(made, DOUBT, box, 0) : tableBlock(made, "lined up in columns", box)); i = best;
   }
   return out;
 }
@@ -198,7 +225,9 @@ function paragraphs(groups: Chunk[][]): Draft[] {
       if (prev && run.length) {
         const gap = l.base - prev.base, same = Math.abs(l.size - prev.size) < 0.08 * prev.size + 0.05, sameLine = Math.abs(gap) < 0.4 * l.size, usual = pitch || 1.25 * l.size, labelled = l.dot !== undefined || BULLET.test(`${l.text} `) || NUMBER.test(l.text);
         const runsOn = prev.x1 > right - 0.12 * (right - left) && !/[.:?!)]$/.test(prev.text) && gap > 0 && gap < 1.5 * l.size && Math.abs(l.size - prev.size) < 0.15 * prev.size && !labelled && prev.x1 - prev.x0 > 150 && Math.abs(l.x0 - run[0].x0) < 3 && (l.bold === prev.bold || /^[a-z]/.test(l.text));
-        split = runsOn ? false : sameLine ? !(labelOnly(run) || l.x0 - prev.x1 < 4 * l.size) : !same || gap <= 0 || gap > 1.32 * Math.max(usual, 1.08 * l.size) || gap > 2.1 * l.size || labelled || (startsBold(l) !== endsBold(prev) && (endsBold(prev) ? run.every((x) => x.bold) : true) && (prev.x1 < right - 0.12 * (right - left) || l.x0 < prev.x0 - 2 || prev.bold))
+        // Words read from a scan: the places are a little off, so a sentence that is not finished goes on.
+        const unfinished = l.pieces[0].hidden && prev.pieces[0].hidden && same && !labelled && gap > 0 && gap < 2.1 * l.size && /^\p{Ll}/u.test(l.text) && !/[.:?!]["')”’]?$/.test(prev.text) && Math.abs(l.x0 - prev.x0) < 0.6 * l.size;
+        split = runsOn || unfinished ? false : sameLine ? !(labelOnly(run) || l.x0 - prev.x1 < 4 * l.size) : !same || gap <= 0 || gap > 1.32 * Math.max(usual, 1.08 * l.size) || gap > 2.1 * l.size || labelled || (startsBold(l) !== endsBold(prev) && (endsBold(prev) ? run.every((x) => x.bold) : true) && (prev.x1 < right - 0.12 * (right - left) || l.x0 < prev.x0 - 2 || prev.bold))
           || (prev.x1 < right - 0.25 * (right - left) && /[.:?!]$/.test(prev.text) && right - left > 120) || (l.colour !== prev.colour && l.bold !== prev.bold && startsBold(l) !== endsBold(prev)) || (Math.abs(l.x0 - prev.x0) > 40 && Math.abs(mid(l.x0, l.x1) - mid(prev.x0, prev.x1)) > 12 && !(BULLET.test(run[0].text) || NUMBER.test(run[0].text)) && run.length > 1 && l.x0 > prev.x0);
         if (!split && !sameLine && gap > 0) pitch = pitch ? Math.min(pitch, gap) : gap;
       }
@@ -291,7 +320,7 @@ export function layOut(pages: PageRead[]): Layout {
 
   const made = info.map(({ p, lines }) => {
     const skip = lines.filter((l) => running(l, p)), live = lines.filter((l) => !skip.includes(l)), grid = ruled(p, live), pics = pictures(p, live, grid.used);
-    const loose = live.filter((l) => !grid.used.has(l.items[0]) && !pics.used.has(l.items[0]) && !grid.tables.some((t) => t.lines.includes(l))), lined = aligned(loose, p.width), inLined = new Set(lined.flatMap((t) => t.lines.flatMap((l) => l.items)));
+    const loose = live.filter((l) => !grid.used.has(l.items[0]) && !pics.used.has(l.items[0]) && !grid.tables.some((t) => t.lines.includes(l))), lined = aligned(loose, p.width, p), inLined = new Set(lined.flatMap((t) => t.lines.flatMap((l) => l.items)));
     const fields = p.spots.filter((s) => s.kind === "field" && s.shown && s.x1 - s.x0 > 1 && s.y1 - s.y0 > 1), chunks: Chunk[] = [...grid.tables, ...lined, ...pics.chunks, ...loose.filter((l) => !inLined.has(l.items[0])).map((l) => ({ x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, lines: [l] }))];
     const free: Spot[] = [];
     for (const f of fields) {

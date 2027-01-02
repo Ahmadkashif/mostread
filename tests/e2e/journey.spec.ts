@@ -130,6 +130,15 @@ test("every change to a page works on the screen and can be undone", async ({ pa
   expect(errors).toEqual([]);
 });
 
+test("numbers stand beside the parts, and frames go round the words", async ({ page }) => {
+  await signUp(page); await add(page, "recycling-guide.pdf"); await openPaper(page, "recycling-guide.pdf"); await drawn(page);
+  const at = await page.locator(".sheet").evaluate((s) => { const box = s.getBoundingClientRect(); return [...s.querySelectorAll(".part")].map((p) => { const f = p.getBoundingClientRect(), n = p.querySelector("span")!.getBoundingClientRect(); return { left: f.left - box.left, right: f.right - box.left, top: f.top - box.top, n: n.right - f.left, width: box.width }; }); });
+  for (const p of at) expect(p.n, "the number ends where the frame starts").toBeLessThanOrEqual(1);
+  // The picture is 60 points from both sides of a page that is 612 wide, so its frame has the same space left and right.
+  const pic = at[2], edge = (60 / 612) * pic.width; expect(Math.abs(edge - pic.left - 3)).toBeLessThan(1); expect(Math.abs(pic.right - (pic.width - edge) - 3)).toBeLessThan(1);
+  await checkPage(page);
+});
+
 test("a scan is read in the browser, and its words sit on the page", async ({ page }) => {
   test.setTimeout(180_000);
   const errors = watch(page), away: string[] = []; page.on("request", (r) => { if (!r.url().startsWith("http://127.0.0.1") && !/^(blob|data):/.test(r.url())) away.push(r.url()); });
